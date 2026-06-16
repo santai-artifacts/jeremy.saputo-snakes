@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <h1>Snake</h1>
+
+  <div class="scoreboard">
+    <div>Score &nbsp;<span id="score">0</span></div>
+    <div>Best &nbsp;<span id="best">0</span></div>
+  </div>
+
+  <div class="game-wrapper">
+    <canvas id="canvas"></canvas>
+
+    <div class="overlay" id="overlay">
+      <div class="overlay-title green" id="overlay-title">Ready?</div>
+      <div class="overlay-sub" id="overlay-sub">Use arrow keys or WASD to move</div>
+      <div style="display:none" id="score-block">
+        <div class="final-score-label">Score</div>
+        <div class="final-score" id="final-score">0</div>
+      </div>
+      <button id="btn">Play</button>
+    </div>
+  </div>
+
+  <div class="dpad">
+    <div class="dpad-btn up"    data-dir="UP">▲</div>
+    <div class="dpad-btn left"  data-dir="LEFT">◀</div>
+    <div class="dpad-btn down"  data-dir="DOWN">▼</div>
+    <div class="dpad-btn right" data-dir="RIGHT">▶</div>
+  </div>
+
+  <div class="hint">Arrow keys / WASD &nbsp;·&nbsp; Space to pause</div>
+
+<script>
+  const COLS = 24, ROWS = 24;
+  const CELL = Math.min(Math.floor(Math.min(window.innerWidth - 40, window.innerHeight - 240, 560) / COLS), 24);
+  const W = COLS * CELL, H = ROWS * CELL;
+
+  const canvas = document.getElementById('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const scoreEl  = document.getElementById('score');
+  const bestEl   = document.getElementById('best');
+  const overlay  = document.getElementById('overlay');
+  const oTitle   = document.getElementById('overlay-title');
+  const oSub     = document.getElementById('overlay-sub');
+  const oScoreB  = document.getElementById('score-block');
+  const oScore   = document.getElementById('final-score');
+  const btn      = document.getElementById('btn');
+
+  const DIRS = {
+    UP:    { x: 0,  y: -1 },
+    DOWN:  { x: 0,  y:  1 },
+    LEFT:  { x: -1, y:  0 },
+    RIGHT: { x: 1,  y:  0 },
+  };
+  const OPPOSITE = { UP:'DOWN', DOWN:'UP', LEFT:'RIGHT', RIGHT:'LEFT' };
+
+  let snake, dir, nextDir, food, score, best = 0;
+  let state = 'idle'; // idle | running | paused | dead
+  let animId, lastTime = 0, interval = 130;
+
+  function init() {
+    snake = [
+      { x: 12, y: 12 },
+      { x: 11, y: 12 },
+      { x: 10, y: 12 },
+    ];
+    dir = 'RIGHT';
+    nextDir = 'RIGHT';
+    score = 0;
+    interval = 130;
+    scoreEl.textContent = 0;
+    placeFood();
+  }
+
+  function placeFood() {
+    const occupied = new Set(snake.map(s => `${s.x},${s.y}`));
+    let f;
+    do { f = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) }; }
+    while (occupied.has(`${f.x},${f.y}`));
+    food = f;
+  }
+
+  function step() {
+    dir = nextDir;
+    const head = { x: snake[0].x + DIRS[dir].x, y: snake[0].y + DIRS[dir].y };
+
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) { die(); return; }
+    if (snake.some(s => s.x === head.x && s.y === head.y))             { die(); return; }
+
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score++;
+      scoreEl.textContent = score;
+      if (score > best) { best = score; bestEl.textContent = best; }
+      if (score % 5 === 0) interval = Math.max(60, interval - 8);
+      placeFood();
+    } else {
+      snake.pop();
+    }
+  }
+
+  /* ── Rendering ── */
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    drawGrid();
+    drawFood();
+    drawSnake();
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 0.5;
+    for (let x = 0; x <= COLS; x++) {
+      ctx.beginPath(); ctx.moveTo(x * CELL, 0); ctx.lineTo(x * CELL, H); ctx.stroke();
+    }
+    for (let y = 0; y <= ROWS; y++) {
+      ctx.beginPath(); ctx.moveTo(0, y * CELL); ctx.lineTo(W, y * CELL); ctx.stroke();
+    }
+  }
+
+  function drawFood() {
+    const cx = food.x * CELL + CELL / 2, cy = food.y * CELL + CELL / 2;
+    const r  = CELL * 0.35;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 2.5);
+    glow.addColorStop(0, 'rgba(249,115,22,0.5)');
+    glow.addColorStop(1, 'rgba(249,115,22,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 2.5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.arc(cx - r * 0.28, cy - r * 0.28, r * 0.35, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawSnake() {
+    const len = snake.length;
+    snake.forEach((seg, i) => {
+      const t = i / (len - 1);
+      const r = CELL * 0.38;
+      const cx = seg.x * CELL + CELL / 2;
+      const cy = seg.y * CELL + CELL / 2;
+
+      if (i === 0) {
+        ctx.fillStyle = '#4ade80';
+        ctx.shadowColor = 'rgba(74,222,128,0.7)';
+        ctx.shadowBlur = 12;
+      } else {
+        const g = Math.round(222 - t * 80);
+        ctx.fillStyle = `rgb(${Math.round(34 - t * 20)},${g},${Math.round(96 - t * 60)})`;
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+      }
+
+      ctx.beginPath();
+      ctx.roundRect(seg.x * CELL + 2, seg.y * CELL + 2, CELL - 4, CELL - 4, i === 0 ? 6 : 5);
+      ctx.fill();
+
+      // Eyes on head
+      if (i === 0) {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#0d0f14';
+        const eyeOff = CELL * 0.2;
+        const eyeR   = CELL * 0.09;
+        let ex1, ey1, ex2, ey2;
+        if (dir === 'RIGHT') { ex1 = cx + eyeOff; ey1 = cy - eyeOff; ex2 = cx + eyeOff; ey2 = cy + eyeOff; }
+        else if (dir === 'LEFT') { ex1 = cx - eyeOff; ey1 = cy - eyeOff; ex2 = cx - eyeOff; ey2 = cy + eyeOff; }
+        else if (dir === 'UP')   { ex1 = cx - eyeOff; ey1 = cy - eyeOff; ex2 = cx + eyeOff; ey2 = cy - eyeOff; }
+        else                     { ex1 = cx - eyeOff; ey1 = cy + eyeOff; ex2 = cx + eyeOff; ey2 = cy + eyeOff; }
+        ctx.beginPath(); ctx.arc(ex1, ey1, eyeR, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex2, ey2, eyeR, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    ctx.shadowBlur = 0;
+  }
+
+  /* ── Game loop ── */
+  function loop(ts) {
+    if (state !== 'running') return;
+    if (ts - lastTime >= interval) {
+      lastTime = ts;
+      step();
+      if (state === 'running') draw();
+    }
+    animId = requestAnimationFrame(loop);
+  }
+
+  function start() {
+    init();
+    draw();
+    state = 'running';
+    lastTime = 0;
+    animId = requestAnimationFrame(loop);
+    overlay.classList.add('hidden');
+  }
+
+  function die() {
+    state = 'dead';
+    cancelAnimationFrame(animId);
+    draw();
+    oTitle.textContent = 'Game Over';
+    oTitle.className = 'overlay-title red';
+    oSub.textContent = score > 0 ? (score >= best ? '🏆 New best!' : 'Nice run!') : 'Try again!';
+    oScoreB.style.display = 'block';
+    oScore.textContent = score;
+    btn.textContent = 'Play Again';
+    overlay.classList.remove('hidden');
+  }
+
+  function togglePause() {
+    if (state === 'running') {
+      state = 'paused';
+      cancelAnimationFrame(animId);
+      oTitle.textContent = 'Paused';
+      oTitle.className = 'overlay-title green';
+      oSub.textContent = 'Press Space to resume';
+      oScoreB.style.display = 'none';
+      btn.textContent = 'Resume';
+      overlay.classList.remove('hidden');
+    } else if (state === 'paused') {
+      state = 'running';
+      lastTime = 0;
+      animId = requestAnimationFrame(loop);
+      overlay.classList.add('hidden');
+    }
+  }
+
+  /* ── Input ── */
+  const KEY_MAP = {
+    ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
+    w: 'UP', s: 'DOWN', a: 'LEFT', d: 'RIGHT',
+    W: 'UP', S: 'DOWN', A: 'LEFT', D: 'RIGHT',
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); togglePause(); return; }
+    const d = KEY_MAP[e.key];
+    if (d) {
+      e.preventDefault();
+      if (state === 'idle' || state === 'dead') { start(); return; }
+      if (state === 'paused') { togglePause(); return; }
+      if (d !== OPPOSITE[dir]) nextDir = d;
+    }
+  });
+
+  document.querySelectorAll('.dpad-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const d = btn.dataset.dir;
+      if (state === 'idle' || state === 'dead') { start(); return; }
+      if (state === 'paused') { togglePause(); return; }
+      if (d !== OPPOSITE[dir]) nextDir = d;
+    });
+  });
+
+  btn.addEventListener('click', () => {
+    if (state === 'paused') { togglePause(); }
+    else { start(); }
+  });
+
+  /* ── Touch swipe ── */
+  let tx0, ty0;
+  canvas.addEventListener('touchstart', e => { tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY; }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    if (tx0 == null) return;
+    const dx = e.changedTouches[0].clientX - tx0;
+    const dy = e.changedTouches[0].clientY - ty0;
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    const d = Math.abs(dx) > Math.abs(dy)
+      ? (dx > 0 ? 'RIGHT' : 'LEFT')
+      : (dy > 0 ? 'DOWN'  : 'UP');
+    if (state === 'idle' || state === 'dead') { start(); return; }
+    if (state === 'paused') { togglePause(); return; }
+    if (d !== OPPOSITE[dir]) nextDir = d;
+    tx0 = ty0 = null;
+  }, { passive: true });
+
+  /* ── Init draw ── */
+  init();
+  draw();
+</script>
+</body>
+</html>

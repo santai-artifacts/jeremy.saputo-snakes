@@ -1,0 +1,184 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0d0f14;
+  --surface: #161922;
+  --border: #252a35;
+  --snake-head: #4ade80;
+  --snake-body: #22c55e;
+  --snake-tail: #15803d;
+  --food: #f97316;
+  --food-glow: rgba(249, 115, 22, 0.4);
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --accent: #4ade80;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Grotesk', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 20px;
+  user-select: none;
+}
+
+h1 {
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-shadow: 0 0 30px rgba(74, 222, 128, 0.4);
+}
+
+/* ── Scoreboard ── */
+.scoreboard {
+  display: flex;
+  gap: 32px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.scoreboard span {
+  color: var(--text);
+  font-size: 1.1rem;
+}
+
+/* ── Game canvas wrapper ── */
+.game-wrapper {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--border), 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+canvas {
+  display: block;
+  background: var(--surface);
+}
+
+/* ── Overlay (start / pause / game over) ── */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: rgba(13, 15, 20, 0.88);
+  backdrop-filter: blur(6px);
+  transition: opacity 0.25s;
+}
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.overlay-title {
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.overlay-title.red {
+  color: #f87171;
+  text-shadow: 0 0 20px rgba(248, 113, 113, 0.4);
+}
+.overlay-title.green {
+  color: var(--accent);
+  text-shadow: 0 0 20px rgba(74, 222, 128, 0.4);
+}
+
+.overlay-sub {
+  color: var(--muted);
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+}
+
+.final-score {
+  font-size: 3.5rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+}
+.final-score-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ── Play / Resume button ── */
+button {
+  margin-top: 8px;
+  padding: 12px 36px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #0a0f0a;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.2s;
+  box-shadow: 0 0 24px rgba(74, 222, 128, 0.3);
+}
+button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 32px rgba(74, 222, 128, 0.5);
+}
+button:active {
+  transform: translateY(0);
+}
+
+/* ── D-pad (mobile only) ── */
+.dpad {
+  display: none;
+  grid-template-columns: repeat(3, 52px);
+  grid-template-rows: repeat(3, 52px);
+  gap: 6px;
+}
+@media (max-width: 600px) {
+  .dpad { display: grid; }
+}
+
+.dpad-btn {
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 1.3rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+.dpad-btn:active { background: var(--border); }
+.dpad-btn.up    { grid-column: 2; grid-row: 1; }
+.dpad-btn.left  { grid-column: 1; grid-row: 2; }
+.dpad-btn.down  { grid-column: 2; grid-row: 2; }
+.dpad-btn.right { grid-column: 3; grid-row: 2; }
+
+/* ── Keyboard hint ── */
+.hint {
+  font-size: 0.75rem;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+@media (max-width: 600px) {
+  .hint { display: none; }
+}
